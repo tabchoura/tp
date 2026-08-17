@@ -1,0 +1,46 @@
+---
+- name: Déployer le site statique TP (depuis GitHub)
+  hosts: serveurs_web
+  become: yes
+  vars:
+    app_path: /var/www/tp
+
+  tasks:
+    - name: Installer Nginx et Git
+      apt:
+        name:
+          - nginx
+          - git
+        state: present
+        update_cache: yes
+
+    - name: Cloner (ou mettre à jour) le projet directement depuis GitHub
+      git:
+        repo: 'https://github.com/tabchoura/tp.git'
+        dest: "{{ app_path }}"
+        force: yes
+
+    - name: Copier la configuration Nginx
+      copy:
+        dest: /etc/nginx/sites-available/tp
+        content: |
+          server {
+              listen 8082;
+              server_name 192.168.1.17;
+              root {{ app_path }};
+              index index.html;
+              location / {
+                  try_files $uri $uri/ =404;
+              }
+          }
+
+    - name: Activer le site
+      file:
+        src: /etc/nginx/sites-available/tp
+        dest: /etc/nginx/sites-enabled/tp
+        state: link
+
+    - name: Redémarrer Nginx
+      service:
+        name: nginx
+        state: restarted
